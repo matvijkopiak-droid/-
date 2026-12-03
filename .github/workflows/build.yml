@@ -19,6 +19,9 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: zone
     steps:
       - uses: actions/checkout@v4
       - name: Залежності Linux
@@ -37,4 +40,40 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: zone-${{ runner.os }}
+          path: zone/dist
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: zone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.56
+      - name: Build для браузера
+        run: |
+          emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web
+          mkdir -p site
+          cp build-web/zone.html site/index.html
+          cp build-web/zone.js build-web/zone.wasm build-web/zone.data site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: zone/site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zone-web
+          path: zone/site
+
+  deploy:
+    needs: web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
           path: dist
